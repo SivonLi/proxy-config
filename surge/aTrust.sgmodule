@@ -1,0 +1,18 @@
+#!name=aTrust 公司内网
+#!desc=公司请求经本机 zju-connect（127.0.0.1:11080）转发；使用前需登录 zju-connect 并开启增强模式。
+#!system=mac
+
+[General]
+# 公司业务域名改回 Fake IP，TCP 请求携带域名交给 zju-connect；其余真实 IP 例外保持不变。
+always-real-ip = *.lan, *.m2m, *.bogon, *.localdomain, *.home.arpa, *.internal, local.adguard.org, injections.adguard.org, dns.msftncsi.com, *.srv.nintendo.net, *.stun.playstation.net, xbox.*.microsoft.com, *.xboxlive.com, *.turn.twilio.com, *.stun.twilio.com, stun.syncthing.net, stun.*, lancache.steamcontent.com
+
+[Rule]
+# 模块规则插入主配置规则之前。
+PROCESS-NAME,zju-connect,DIRECT
+DOMAIN,vpn.guorenpcic.com,DIRECT
+RULE-SET,公司域名,aTrust
+IP-CIDR,10.75.0.0/16,aTrust,no-resolve
+IP-CIDR,10.100.11.24/32,aTrust,no-resolve
+IP-CIDR,10.78.137.33/32,aTrust,no-resolve
+IP-CIDR,172.18.20.200/32,aTrust,no-resolve
+IP-CIDR,172.31.200.5/32,aTrust,no-resolve

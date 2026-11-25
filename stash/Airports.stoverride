@@ -1,0 +1,22 @@
+# 直接管理多个机场订阅（不依赖 Sub-Store）的覆写模板；建议复制为 Airports.local.stoverride 后填写含凭证的订阅链接。
+# 每个机场必须使用不同的代理集名称；所有节点会自动汇总到主配置的各地区分组中。
+proxy-providers:
+  Airport-1:
+    url: 'https://example.com/subscribe?token=REPLACE_ME_1'
+    interval: 86400
+    benchmark-url: http://www.gstatic.com/generate_204
+    benchmark-timeout: 5
+  Airport-2:
+    url: 'https://example.com/subscribe?token=REPLACE_ME_2'
+    interval: 86400
+    benchmark-url: http://www.gstatic.com/generate_204
+    benchmark-timeout: 5
+  Airport-3:
+    url: 'https://example.com/subscribe?token=REPLACE_ME_3'
+    interval: 86400
+    benchmark-url: http://www.gstatic.com/generate_204
+    benchmark-timeout: 5
+
+name: '多机场订阅'
+desc: '通过此覆写的开关直接管理多个机场订阅，无需 Sub-Store；分流与 DNS 使用主配置。'
+category: '机场订阅'

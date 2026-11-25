@@ -2,3 +2,6 @@
 work/
 stash/*.local.yaml
 stash/*.local.stoverride
+.alma-snapshots
+surge/*.local.conf
+surge/*.local.sgmodule
