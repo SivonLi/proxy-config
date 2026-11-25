@@ -59,6 +59,12 @@ proxy-groups:
     proxies: [DIRECT, 默认代理]
     interval: -1
     lazy: true
+  - name: Google
+    type: select
+    icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/google.png?v=2
+    proxies: [美国, 日本, 新加坡, 台湾, 韩国, 欧洲, 其他地区]
+    interval: -1
+    lazy: true
   - name: 下载
     type: select
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/download.png?v=2
@@ -382,6 +388,12 @@ rule-providers:
     url: https://ruleset.skk.moe/Clash/non_ip/microsoft.txt
     path: ./rules/microsoft.txt
     interval: 86400
+  google:
+    behavior: domain
+    format: yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.yaml
+    path: ./rules/google.yaml
+    interval: 86400
   download-domain:
     behavior: domain
     format: text
@@ -484,6 +496,12 @@ rule-providers:
     url: https://ruleset.skk.moe/Clash/ip/apple_services.txt
     path: ./rules/apple-services-ip.txt
     interval: 86400
+  google-ip:
+    behavior: ipcidr
+    format: yaml
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/google.yaml
+    path: ./rules/google-ip.yaml
+    interval: 86400
   domestic-ip:
     behavior: classical
     format: text
@@ -521,6 +539,7 @@ rules:
   - RULE-SET,sogouinput,REJECT
   - RULE-SET,onepassword,DIRECT
   - RULE-SET,lark,Lark
+  - RULE-SET,google,Google
   - RULE-SET,ai,AI
   - RULE-SET,apple-intelligence,AI
   - RULE-SET,speedtest,测速
@@ -552,6 +571,7 @@ rules:
   - RULE-SET,lan-ip,DIRECT
   # 私有地址优先直连；拦截恶意 IP 时复用已有解析结果。
   - RULE-SET,reject-ip,REJECT-DROP,no-resolve
+  - RULE-SET,google-ip,Google,no-resolve
   - RULE-SET,ai-ip,AI,no-resolve
   - RULE-SET,apple-services-ip,Apple,no-resolve
   - RULE-SET,stream-ip,默认代理,no-resolve

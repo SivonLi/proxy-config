@@ -143,6 +143,18 @@ class ConfigTests(unittest.TestCase):
                 self.assertEqual(provider["behavior"], "classical")
                 self.assertEqual(provider["format"], "yaml")
                 self.assertEqual(provider["interval"], 86400)
+            elif name == "google":
+                self.assertEqual(provider["url"], "https://raw.githubusercontent.com/MetaCubeX/"
+                                 "meta-rules-dat/meta/geo/geosite/google.yaml")
+                self.assertEqual(provider["behavior"], "domain")
+                self.assertEqual(provider["format"], "yaml")
+                self.assertEqual(provider["interval"], 86400)
+            elif name == "google-ip":
+                self.assertEqual(provider["url"], "https://raw.githubusercontent.com/MetaCubeX/"
+                                 "meta-rules-dat/meta/geo/geoip/google.yaml")
+                self.assertEqual(provider["behavior"], "ipcidr")
+                self.assertEqual(provider["format"], "yaml")
+                self.assertEqual(provider["interval"], 86400)
             elif name not in inline:
                 self.assertEqual(urlsplit(provider["url"]).hostname, "ruleset.skk.moe")
                 self.assertEqual(provider["format"], "text")
@@ -191,12 +203,14 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(groups["Lark"]["proxies"], ["日本", "默认代理"])
         self.assertEqual(groups["Apple"]["proxies"], ["DIRECT", "默认代理", "美国"])
         self.assertEqual(groups["Microsoft"]["proxies"], ["DIRECT", "默认代理"])
+        self.assertEqual(set(groups["Google"]["proxies"]), regions - {"香港"})
+        self.assertEqual(groups["Google"]["proxies"][0], "美国")
         self.assertEqual(groups["测速"]["proxies"][0], "DIRECT")
         self.assertEqual(set(groups["测速"]["proxies"]), regions | {"DIRECT"})
         self.assertNotIn("Telegram", groups)
         self.assertNotIn("Spotify", groups)
         visible = {name for name, group in groups.items() if not group.get("hidden", False)}
-        self.assertEqual(len(visible), 15)
+        self.assertEqual(len(visible), 16)
         self.assertFalse(any("流媒体" in name or "Bilibili" in name for name in visible))
         self.assertTrue(set(STREAM_REGIONS.values()) <= regions)
         other = groups["其他地区"]
@@ -371,9 +385,14 @@ class ConfigTests(unittest.TestCase):
         for name in ["stream", "telegram"]:
             self.assertIn(["RULE-SET", name, "默认代理"], RULES)
         for name, target in [("lark", "Lark"),
-                             ("apple-services", "Apple"), ("apple-cn", "DIRECT")]:
+                             ("apple-services", "Apple"), ("apple-cn", "DIRECT"),
+                             ("google", "Google")]:
             self.assertLess(RULES.index(["RULE-SET", name, target]),
                             RULES.index(["RULE-SET", "stream", "默认代理"]))
+        self.assertLess(RULES.index(["RULE-SET", "google", "Google"]),
+                        RULES.index(["RULE-SET", "ai", "AI"]))
+        self.assertLess(RULES.index(["RULE-SET", "google-ip", "Google", "no-resolve"]),
+                        RULES.index(["RULE-SET", "ai-ip", "AI", "no-resolve"]))
         lark = RULES.index(["RULE-SET", "lark", "Lark"])
         for name, target in [("download-domain", "下载"), ("domestic", "DIRECT"), ("global", "默认代理")]:
             self.assertLess(lark, RULES.index(["RULE-SET", name, target]))

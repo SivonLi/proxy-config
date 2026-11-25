@@ -25,6 +25,11 @@
     "url": "https://avatars.githubusercontent.com/u/6154722?s=512&v=4"
   },
   {
+    "id": "google",
+    "name": "Google",
+    "url": "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Google_Search.png"
+  },
+  {
     "id": "download",
     "name": "下载",
     "url": "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Download.png"

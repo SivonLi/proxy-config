@@ -15,7 +15,7 @@ https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/stash.yaml
 https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/Subscribe.stoverride
 ```
 
-AI 初始选择新加坡，选项排除香港。Lark 仅提供日本和“默认代理”，初始选择日本。Apple 提供 `DIRECT`、“默认代理”和美国，初始选择 `DIRECT`。Microsoft 仅提供 `DIRECT` 与“默认代理”，初始选择 `DIRECT`。下载仅提供“默认代理”与 `DIRECT`，初始选择“默认代理”。测速初始选择 `DIRECT`，可以手动选择地区。
+AI 初始选择新加坡，选项排除香港。Google 初始选择美国，选项排除香港。Lark 仅提供日本和“默认代理”，初始选择日本。Apple 提供 `DIRECT`、“默认代理”和美国，初始选择 `DIRECT`。Microsoft 仅提供 `DIRECT` 与“默认代理”，初始选择 `DIRECT`。下载仅提供“默认代理”与 `DIRECT`，初始选择“默认代理”。测速初始选择 `DIRECT`，可以手动选择地区。
 
 香港、日本、美国、新加坡、台湾、韩国和欧洲根据测速结果自动选择节点。欧洲包含英国、德国、荷兰等节点。“其他地区”使用 `select`，由你手动指定节点，通过 `interval: -1` 关闭该组自身的定时测速。它收纳上述地区以外的节点，过滤流量余额、套餐到期和重置时间等订阅提示项，并排除独立的 `aTrust` 内网节点。首次使用“其他地区”时，需要手动选择机场节点；初始的 `REJECT` 用于空组保护。
 
@@ -53,7 +53,7 @@ DNS、策略组、规则集合、分流规则和图标由主配置管理。每�
 
 ## 图标集
 
-全部 15 个展示组使用仓库内的圆角方形 PNG，6 个隐藏的流媒体辅助组不设置图标。图标为 256 × 256 像素，统一白色底板、透明外边缘和标志区域，保留应用标志原色。配置通过 `icon` 字段引用图片，符合 [Stash 策略组图标文档](https://stash.wiki/configuration/proxy-group-icon)。
+全部 16 个展示组使用仓库内的圆角方形 PNG，6 个隐藏的流媒体辅助组不设置图标。图标为 256 × 256 像素，统一白色底板、透明外边缘和标志区域，保留应用标志原色。配置通过 `icon` 字段引用图片，符合 [Stash 策略组图标文档](https://stash.wiki/configuration/proxy-group-icon)。
 
 [一键导入 Stash 图标集](https://link.stash.ws/install-icon-set/raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/stash.json)。也可以在图标集导入页面填写此地址：
 
@@ -61,7 +61,7 @@ DNS、策略组、规则集合、分流规则和图标由主配置管理。每�
 https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/stash.json
 ```
 
-[stash.json](icons/stash.json) 包含全部 15 个展示组的图标名称和 HTTPS 地址，图片保存在 [icons/rounded](icons/rounded)。`stash.yaml` 已引用这些图片；更新主配置即可使用，导入图标集后也可以在其他配置中手动选择。导入链接依据 [Stash URL Schema 文档](https://stash.wiki/faq/url-schema)。
+[stash.json](icons/stash.json) 包含全部 16 个展示组的图标名称和 HTTPS 地址，图片保存在 [icons/rounded](icons/rounded)。`stash.yaml` 已引用这些图片；更新主配置即可使用，导入图标集后也可以在其他配置中手动选择。导入链接依据 [Stash URL Schema 文档](https://stash.wiki/faq/url-schema)。
 
 AI 使用 Apple 开发者网站的 Apple Intelligence 图标，Lark 使用官方 App Store 图标。Apple 和 Microsoft 使用官方 GitHub 组织标志。默认代理、下载和地区旗帜来自 [Koolson/Qure](https://github.com/Koolson/Qure)，遵循来源署名与个人非商业使用要求。各品牌图标的权利归原权利人所有，完整下载地址见 [sources.json](icons/sources.json)。
 
@@ -89,7 +89,8 @@ pwsh -File stash/icons/build.ps1 -Magick magick
 | Sukka 恶意 IP 与 DNS 劫持地址，私有地址除外 | REJECT-DROP，在 IP 阶段匹配 |
 | 局域网域名与私有地址 | DIRECT |
 | 1Password 专用服务、更新与附件 | DIRECT |
-| AI 与 Apple Intelligence | AI，初始选择新加坡 |
+| Google 全量服务与 IP（含 Gemini 等 AI 服务） | Google，初始选择美国（排除香港），优先于 AI 规则 |
+| AI 与 Apple Intelligence（Google 除外） | AI，初始选择新加坡 |
 | Lark 专用服务域名 | Lark，初始选择日本 |
 | Spotify | 通用流媒体规则，使用默认代理 |
 | 美国、欧洲、日本、韩国、香港、台湾流媒体及 Bilibili 国际版 | 优先对应地区，不可用时使用指定备用地区，见下表 |
@@ -128,7 +129,7 @@ Sukka 的 `direct` 集合包含 macOS 下载工具等程序的 `PROCESS-NAME` �
 
 地区流媒体通过 6 个隐藏的 `fallback` 组选择出口，每组按 `[优先地区, 备用地区]` 的顺序选择可用成员。日本、美国、欧洲、韩国和台湾使用香港备用，香港使用新加坡备用。台湾流媒体和 Bilibili 国际版共用台湾的故障切换组。
 
-地区流媒体的备用出口按下表设置，独立于“默认代理”的手动选择。通用流媒体规则引用“默认代理”，策略页面展示 15 个组。地区规则优先于通用流媒体集合，Apple 和 Microsoft 的专用策略继续优先生效。
+地区流媒体的备用出口按下表设置，独立于“默认代理”的手动选择。通用流媒体规则引用“默认代理”，策略页面展示 16 个组。地区规则优先于通用流媒体集合，Apple 和 Microsoft 的专用策略继续优先生效。
 
 | 流量分类 | Sukka 集合 | 优先地区 | 备用地区 | 上游收录示例 |
 | --- | --- | --- | --- | --- |
@@ -279,7 +280,7 @@ python stash/check_config.py --online --proxy http://127.0.0.1:7890
 - 8 个节点分类通过 `include-all: true` 汇集节点，7 个地区自动测速，“其他地区”手动选择。主配置的 `proxy-providers` 为空字典。`Subscribe.stoverride` 只定义一个代理集及展示字段，显示名称固定为“Sub-Store 订阅”，订阅地址指向 Sub-Store 的 `Subscribe` 集合，测速使用 HTTP 204 地址。
 - 公共 DNS 上游均为 HTTPS DNS，只有公司域名 policy 使用 `system`。`follow-rule` 关闭，两个 IPv6 解析开关关闭，53 端口提前拦截位于全部分流规则之前。
 - 配置包含 47 个远程集合与 3 个 inline 集合，引用检查通过。远程集合已通过规则类型和 CIDR 格式检查；Sukka `non_ip` 集合中附带的 IP 条目均包含 `no-resolve`，不会自行触发域名解析。
-- 7 条地区流媒体规则引用 6 个隐藏的故障切换组，通用流媒体引用默认代理；主配置包含 15 个展示组，图标集对应这 15 个组。引用检查确认全部目标有效且不存在循环依赖。递归检查确认每个辅助组只引用指定的两个基础地区组，两个地区均保留 `REJECT` 保护。
+- 7 条地区流媒体规则引用 6 个隐藏的故障切换组，通用流媒体引用默认代理；主配置包含 16 个展示组，图标集对应这 16 个组。引用检查确认全部目标有效且不存在循环依赖。递归检查确认每个辅助组只引用指定的两个基础地区组，两个地区均保留 `REJECT` 保护。
 - 8 个节点分类显式包含 `REJECT`，全部地区过滤均保留 `REJECT` 并排除 `DIRECT`。Windows 0.1.47 的只读 `/proxies` 查询确认内置 `REJECT` 返回 `alive: false`、`state: unhealthy`；地区断线与恢复演练尚未执行。
 - “其他地区”的节点过滤与各自动地区组互不重复，订阅提示项从该分类排除。韩国和欧洲流媒体分别引用对应地区组，英国、德国、荷兰等节点统一归入欧洲。
 - 秋风完整规则下载与 YAML 解析通过，Windows 已加载全部 976 条，包含 960 条精确域名、12 条域名后缀和 4 条关键词规则。`ad-api.4pyun.com` 与 `unityads.unity3d.com` 在规则诊断中命中提前拒绝，广告条件明确排除公司域名集合。
