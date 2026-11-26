@@ -207,15 +207,15 @@ Netflix、Disney+、YouTube 等通用服务继续使用默认代理。测速集�
 
 ## DNS 与接管范围
 
-配置使用 Stash 默认的 Fake-IP、加密 Bootstrap 和独立节点 DNS。内置 DNS 的 `nameserver`、`default-nameserver` 和 `proxy-server-nameserver` 均使用 `https://223.5.5.5/dns-query`。`follow-rule: false` 让这些查询直接出站，减少 DNS 请求进入分流引擎的处理。具体语义见 [Stash DNS 文档](https://stash.wiki/features/dns-server)。
+配置使用 Stash 默认的 Fake-IP、加密 Bootstrap 和独立节点 DNS。内置 DNS 的 `nameserver`、`default-nameserver` 和 `proxy-server-nameserver` 均使用 `https://223.5.5.5/dns-query` 与 `https://1.12.12.12/dns-query`（阿里 DoH、腾讯 DNSPod DoH 双上游冗余）。`follow-rule: false` 让这些查询直接出站，减少 DNS 请求进入分流引擎的处理。具体语义见 [Stash DNS 文档](https://stash.wiki/features/dns-server)。
 
 | 查询用途 | 解析方式 | 出口 |
 | --- | --- | --- |
 | 公司域名，未启用公司内网覆写 | system，返回真实地址 | 系统解析通道 |
 | 公司业务域名，启用公司内网覆写 | Fake-IP，TCP 域名交给 zju-connect 处理 | aTrust 节点 |
-| 机场节点域名、DNS Bootstrap | 阿里 DoH | 独立直连通道 |
-| 需要直连的服务、局域网真实解析 | 阿里 DoH | DIRECT |
-| 未命中域名规则、需要判断 IP 的连接 | 阿里 DoH | DIRECT |
+| 机场节点域名、DNS Bootstrap | 阿里 / 腾讯 DoH | 独立直连通道 |
+| 需要直连的服务、局域网真实解析 | 阿里 / 腾讯 DoH | DIRECT |
+| 未命中域名规则、需要判断 IP 的连接 | 阿里 / 腾讯 DoH | DIRECT |
 | 命中代理域名规则的 TCP 连接 | 将目标域名交给代理节点解析 | 对应策略组最终选中的节点 |
 | UDP 代理连接的目标域名 | Stash 经代理查询，默认使用 `1.0.0.1` | 对应代理节点 |
 
@@ -235,7 +235,7 @@ IP 规则阶段得到的地址用于判断出口。使用支持域名转发的 T
 
 顶层 `ipv6: false` 让 Stash 自身只解析 IPv4，`dns.ipv6: false` 让应用 DNS 查询不返回 AAAA 记录。这两个设置控制 DNS 解析，直接访问 IPv6 地址的流量仍需要 Tunnel IPv6 路由接管。
 
-主配置的 Fake-IP 真实地址例外包含公司域名、局域网集合和 Sukka 的 `clash_fake_ip_filter`，覆盖 `.m2m`、`.bogon` 与 AdGuard 本地辅助域名。公司内网覆写启用后，真实地址例外仅保留局域网与 Sukka 集合，公司业务域名返回 Fake-IP。公共 DNS 的每种查询用途配置一个 DoH 上游。Stash 自带乐观 DNS 缓存，缓存过期时继续使用已有结果，并在后台更新。
+主配置的 Fake-IP 真实地址例外包含公司域名、局域网集合和 Sukka 的 `clash_fake_ip_filter`，覆盖 `.m2m`、`.bogon` 与 AdGuard 本地辅助域名。公司内网覆写启用后，真实地址例外仅保留局域网与 Sukka 集合，公司业务域名返回 Fake-IP。公共 DNS 的每种查询用途配置阿里与腾讯两个纯 IP DoH 上游互为冗余。Stash 自带乐观 DNS 缓存，缓存过期时继续使用已有结果，并在后台更新。
 
 DNS 出口检测网站展示的是递归 DNS 访问权威 DNS 时的出口。出现国内解析器与本配置的国内直连、未知域名 IP 判断可以一致，单凭这个结果无法判定设备发生了明文 DNS 泄漏。检查时需要结合目标域名、命中规则、实际代理节点，以及设备是否向外发送了明文 53 端口请求。
 

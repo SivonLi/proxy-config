@@ -22,7 +22,10 @@ CONFIG = YAML(typ="safe").load(ROOT / "stash.yaml")
 AIRPORT_TEMPLATE = YAML(typ="safe").load(ROOT / "Subscribe.stoverride")
 RULES = list(csv.reader(CONFIG["rules"]))
 PROVIDERS = CONFIG["rule-providers"]
-ALI_DOH = "https://223.5.5.5/dns-query"
+DOMESTIC_DOH = [
+    "https://223.5.5.5/dns-query",
+    "https://1.12.12.12/dns-query",
+]
 PREMATCH_REJECTS = {
     "reject-drop": "REJECT-DROP",
     "reject-domain": "REJECT",
@@ -98,7 +101,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(urlsplit(source["url"]).scheme, "https")
 
     def test_domestic_address_lookup(self):
-        self.assertEqual(CONFIG["dns"]["nameserver"], [ALI_DOH])
+        self.assertEqual(CONFIG["dns"]["nameserver"], DOMESTIC_DOH)
         lookup = RULES.index(["RULE-SET", "lan-ip", "DIRECT"])
         self.assertLess(RULES.index(["RULE-SET", "global", "默认代理"]), lookup)
         self.assertLess(lookup, RULES.index(["RULE-SET", "apple-services-ip", "Apple", "no-resolve"]))
@@ -328,7 +331,7 @@ class ConfigTests(unittest.TestCase):
                          [RULES[0], *PREMATCH_RULES.values()])
         endpoints = []
         for field in ["nameserver", "default-nameserver", "proxy-server-nameserver"]:
-            self.assertEqual(len(settings[field]), 1)
+            self.assertEqual(settings[field], DOMESTIC_DOH)
             endpoints.extend(settings[field])
         for endpoint in endpoints:
             address = urlsplit(endpoint)
@@ -488,7 +491,9 @@ def check_online(proxy):
                "cinema-api-prd-mx.wandafilm.com", "misc-api-prd-mx.wandafilm.com",
                "m.wandacinemas.com", "www.ruyifilm.com", "statici.icloud.com"]
     with ThreadPoolExecutor(max_workers=4) as executor:
-        answers = list(executor.map(lambda domain: query_doh(ALI_DOH, domain, {}), domains))
+        answers = list(executor.map(lambda domain: query_doh(DOMESTIC_DOH[0], domain, {}), domains))
+        for backup_endpoint in DOMESTIC_DOH[1:]:
+            query_doh(backup_endpoint, domains[0], {})
     required_domains = {"api-sams.walmartmobile.cn", "decoration-sams.walmartmobile.cn",
                         "cinema-api-prd-mx.wandafilm.com", "misc-api-prd-mx.wandafilm.com"}
     for domain, addresses in answers:
