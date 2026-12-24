@@ -1,4 +1,4 @@
-# iOS 3.7+ / macOS 4.4+ / Windows；节点订阅通过 Subscribe.stoverride 导入。
+# iOS / tvOS / macOS 5.1+ / Windows；采用 Stash 5.1 Smart 分组与二进制 MRS 规则集。
 mode: rule
 log-level: warning
 # Stash 自身仅解析 IPv4；IPv6 流量接管仍需启用 Tunnel IPv6 路由。
@@ -9,28 +9,34 @@ dns:
   follow-rule: false
   # 仅控制应用的 AAAA 查询；IPv6 流量接管需要在 Stash 界面启用。
   ipv6: false
+  # 仅用于引导解析域名型上游 DNS，按规范使用纯 IP。
   default-nameserver:
-    - https://223.5.5.5/dns-query
-    - https://1.12.12.12/dns-query
+    - 119.29.29.29
+    - 223.5.5.5
   proxy-server-nameserver:
-    - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
+    - https://223.5.5.5/dns-query
   nameserver:
-    - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
+    - https://223.5.5.5/dns-query
   # 公司域名交给系统解析，沿用 aTrust 的内网解析能力。
   nameserver-policy:
     'rule-set:corporate-domains': system
-  # 公司、局域网与 Sukka 真实地址例外返回真实 IP。
+  # 公司、局域网（含 *.lan / *.local / localhost.weixin.qq.com 等）与 NTP/STUN/Windows 检测域名返回真实 IP。
   fake-ip-filter:
     - 'rule-set:corporate-domains'
-    - 'rule-set:lan'
-    - 'rule-set:fake-ip-exclude'
+    - 'rule-set:private'
+    - 'time.*.com'
+    - 'ntp.*.com'
+    - 'stun.*.*'
+    - 'stun.*.*.*'
+    - '+.msftconnecttest.com'
+    - '+.msftncsi.com'
 
 # 已启用的机场覆写向此处添加节点订阅；每个机场使用不同名称。
 proxy-providers: {}
 
-# 手动分组关闭定时测速；命名地区按需测速，其他地区手动选择节点。
+# 手动分组关闭定时测速；香港/日本/新加坡/台湾/韩国/欧洲采用 Stash 5.1 smart 智能分组，美国组使用 fallback 死锁单节点保证 Google 出口 IP 稳定。
 proxy-groups:
   - name: 默认代理
     type: select
@@ -41,7 +47,7 @@ proxy-groups:
   - name: AI
     type: select
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/apple-intelligence.png?v=2
-    proxies: [新加坡, 美国, 日本, 台湾, 韩国, 欧洲, 其他地区]
+    proxies: [美国, 新加坡, 日本, 台湾, 韩国, 欧洲, 其他地区]
     interval: -1
     lazy: true
   - name: Lark
@@ -68,12 +74,6 @@ proxy-groups:
     proxies: [美国, 日本, 新加坡, 台湾, 韩国, 欧洲, 其他地区]
     interval: -1
     lazy: true
-  - name: 下载
-    type: select
-    icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/download.png?v=2
-    proxies: [默认代理, DIRECT]
-    interval: -1
-    lazy: true
   - name: 测速
     type: select
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/speedtest.png?v=2
@@ -82,73 +82,72 @@ proxy-groups:
     lazy: true
   # REJECT 保证地区组始终非空；自动选择会跳过这个不可用出口。
   - name: 香港
-    type: url-test
+    type: smart
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/hong-kong.png?v=2
     proxies: [REJECT]
     include-all: true
     filter: '(?i)^REJECT$|🇭🇰|香港|(^|[^a-z])hkg?([^a-z]|$)|hong[ -]*kong'
-    interval: 600
-    tolerance: 50
+    interval: 300
+    policy-priority: '\[实验\]:1.5'
     lazy: true
   - name: 日本
-    type: url-test
+    type: smart
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/japan.png?v=2
     proxies: [REJECT]
     include-all: true
     filter: '(?i)^REJECT$|🇯🇵|日本|东京|東京|大阪|京都|(^|[^a-z])jpn?([^a-z]|$)|japan|tokyo|osaka'
-    interval: 600
-    tolerance: 50
+    interval: 300
+    policy-priority: '\[实验\]:1.5'
     lazy: true
+  # 美国分组采用 fallback：死锁首个健康节点保证 Google/Gemini/Antigravity/YouTube 出口 IP 稳定不跳动，节点故障时自动切换。
   - name: 美国
-    type: url-test
+    type: fallback
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/united-states.png?v=2
     proxies: [REJECT]
     include-all: true
     filter: '(?i)^REJECT$|🇺🇸|美国|美國|纽约|紐約|洛杉矶|洛杉磯|旧金山|舊金山|西雅图|西雅圖|(^|[^a-z])usa?([^a-z]|$)|america|united[ -]*states'
-    interval: 600
-    tolerance: 50
+    interval: 300
     lazy: true
   - name: 新加坡
-    type: url-test
+    type: smart
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/singapore.png?v=2
     proxies: [REJECT]
     include-all: true
     filter: '(?i)^REJECT$|🇸🇬|新加坡|狮城|獅城|(^|[^a-z])sgp?([^a-z]|$)|singapore'
-    interval: 600
-    tolerance: 50
+    interval: 300
+    policy-priority: '\[实验\]:1.5'
     lazy: true
   - name: 台湾
-    type: url-test
+    type: smart
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/taiwan.png?v=2
     proxies: [REJECT]
     include-all: true
     filter: '(?i)^REJECT$|🇹🇼|台湾|台灣|臺灣|台北|臺北|高雄|(^|[^a-z])twn?([^a-z]|$)|taiwan'
-    interval: 600
-    tolerance: 50
+    interval: 300
+    policy-priority: '\[实验\]:1.5'
     lazy: true
   - name: 韩国
-    type: url-test
+    type: smart
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/korea.png?v=2
     proxies: [REJECT]
     include-all: true
     filter: '(?i)^REJECT$|🇰🇷|韩国|韓國|首尔|首爾|釜山|(^|[^a-z])kor?([^a-z]|$)|(^|[^a-z])kr([^a-z]|$)|korea|seoul|busan'
-    interval: 600
-    tolerance: 50
+    interval: 300
+    policy-priority: '\[实验\]:1.5'
     lazy: true
   - name: 欧洲
-    type: url-test
+    type: smart
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/europe.png?v=2
     proxies: [REJECT]
     include-all: true
     # 英国、德国、荷兰等欧洲节点统一参与测速。
     filter: '(?i)^REJECT$|🇪🇺|🇬🇧|🇩🇪|🇳🇱|🇫🇷|🇮🇪|🇨🇭|🇸🇪|🇫🇮|🇳🇴|🇩🇰|🇮🇸|🇪🇸|🇵🇹|🇮🇹|🇦🇹|🇧🇪|🇱🇺|🇵🇱|🇨🇿|🇸🇰|🇭🇺|🇷🇴|🇧🇬|🇬🇷|🇪🇪|🇱🇻|🇱🇹|🇸🇮|🇭🇷|🇷🇸|🇺🇦|欧洲|歐洲|英国|英國|伦敦|倫敦|德国|德國|法兰克福|法蘭克福|荷兰|荷蘭|阿姆斯特丹|法国|法國|巴黎|爱尔兰|愛爾蘭|瑞士|瑞典|芬兰|芬蘭|挪威|丹麦|丹麥|冰岛|冰島|西班牙|葡萄牙|意大利|義大利|奥地利|奧地利|比利时|比利時|卢森堡|盧森堡|波兰|波蘭|捷克|斯洛伐克|匈牙利|罗马尼亚|羅馬尼亞|保加利亚|保加利亞|希腊|希臘|爱沙尼亚|愛沙尼亞|拉脱维亚|拉脫維亞|立陶宛|斯洛文尼亚|斯洛文尼亞|克罗地亚|克羅地亞|塞尔维亚|塞爾維亞|乌克兰|烏克蘭|(^|[^a-z])(eu|uk|gbr|deu?|nld?|fra?|irl|che|swe|fin|nor|dnk|isl|esp|prt|ita|aut|bel|lux|pol|cze|svk|hun|rou|bgr|grc|est|lva|ltu|svn|hrv|srb|ukr)([^a-z]|$)|europe|united[ -]*kingdom|britain|london|germany|frankfurt|netherlands|amsterdam|france|paris|ireland|switzerland|sweden|finland|norway|denmark|iceland|spain|portugal|italy|austria|belgium|luxembourg|poland|czech|slovakia|hungary|romania|bulgaria|greece|estonia|latvia|lithuania|slovenia|croatia|serbia|ukraine'
-    interval: 600
-    tolerance: 50
+    interval: 300
+    policy-priority: '\[实验\]:1.5'
     lazy: true
   - name: 其他地区
     type: select
     icon: https://raw.githubusercontent.com/SivonLi/proxy-config/configs/stash/icons/rounded/other-regions.png?v=2
-    # 首次使用此手动组时，选择需要的机场节点。
     proxies: [REJECT]
     include-all: true
     # 排除内网节点、已命名地区与订阅提示。
@@ -156,7 +155,7 @@ proxy-groups:
     interval: -1
     lazy: true
 
-  # 优先地区与指定备用地区按需测速；隐藏辅助组定期检查恢复情况。
+  # 隐藏流媒体故障转移辅助组。
   - name: 流媒体-日本
     type: fallback
     hidden: true
@@ -175,18 +174,6 @@ proxy-groups:
     proxies: [欧洲, 香港]
     interval: 600
     lazy: true
-  - name: 流媒体-韩国
-    type: fallback
-    hidden: true
-    proxies: [韩国, 香港]
-    interval: 600
-    lazy: true
-  - name: 流媒体-香港
-    type: fallback
-    hidden: true
-    proxies: [香港, 新加坡]
-    interval: 600
-    lazy: true
   - name: 流媒体-台湾
     type: fallback
     hidden: true
@@ -194,396 +181,275 @@ proxy-groups:
     interval: 600
     lazy: true
 
+# 全部规则统一采用 MetaCubeX/meta-rules-dat（每日多次自动构建），外加秋风去广告与公司内网白名单。
 rule-providers:
-  # Sukka 公共拦截：大型域名集合使用 domain，其余保留官方 classical 格式。
-  reject-domain:
+  corporate-domains:
+    type: inline
     behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/reject.txt
-    path: ./rules/reject-domain.txt
-    interval: 86400
-  reject-extra:
+    payload:
+      - '+.guorenpcic.com'
+  private:
     behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/reject_extra.txt
-    path: ./rules/reject-extra.txt
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs
+    path: ./rules/private.mrs
     interval: 86400
-  reject-phishing:
+  private-ip:
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs
+    path: ./rules/private-ip.mrs
+    interval: 86400
+  ads:
     behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/reject_phishing.txt
-    path: ./rules/reject-phishing.txt
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ads-all.mrs
+    path: ./rules/ads.mrs
     interval: 86400
-  reject:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/reject.txt
-    path: ./rules/reject.txt
-    interval: 86400
-  reject-drop:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/reject-drop.txt
-    path: ./rules/reject-drop.txt
-    interval: 86400
-  reject-no-drop:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/reject-no-drop.txt
-    path: ./rules/reject-no-drop.txt
-    interval: 86400
-  sogouinput:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/sogouinput.txt
-    path: ./rules/sogouinput.txt
-    interval: 86400
-  # 秋风完整规则包含广告、隐私跟踪与不受欢迎的服务域名。
   awavenue:
     behavior: classical
     format: yaml
     url: https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash-Classical.yaml
     path: ./rules/awavenue.yaml
     interval: 86400
-  corporate-domains:
-    type: inline
-    behavior: domain
-    payload:
-      - '+.guorenpcic.com'
-  # 1Password 专用域名取自 Sukka 规则与官方网络清单。
   onepassword:
-    type: inline
     behavior: domain
-    payload:
-      - '+.1password.com'
-      - '+.1password.eu'
-      - '+.1password.ca'
-      - '+.1password.community'
-      - '+.1passwordservices.com'
-      - '+.1passwordusercontent.com'
-      - '+.1passwordusercontent.eu'
-      - '+.1passwordusercontent.ca'
-      - '+.1infra.net'
-      - app-updates.agilebits.com
-      - cache.agilebits.com
-  # Lark 专用域名来自官方防火墙域名清单。
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/agilebits.mrs
+    path: ./rules/agilebits.mrs
+    interval: 86400
   lark:
-    type: inline
     behavior: domain
-    payload:
-      - '+.larksuite.com'
-      - '+.larksuite-us.com'
-      - '+.larksuitecdn.com'
-      - '+.larksuitepkg.com'
-      - '+.larkenterprise.com'
-      - '+.baseopendevx.com'
-  lan:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/lan.txt
-    path: ./rules/lan.txt
-    interval: 86400
-  fake-ip-exclude:
-    behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/clash_fake_ip_filter.txt
-    path: ./rules/fake-ip-exclude.txt
-    interval: 86400
-  speedtest:
-    behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/speedtest.txt
-    path: ./rules/speedtest.txt
-    interval: 86400
-  ai:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/ai.txt
-    path: ./rules/ai.txt
-    interval: 86400
-  apple-intelligence:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/apple_intelligence.txt
-    path: ./rules/apple-intelligence.txt
-    interval: 86400
-  stream:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream.txt
-    path: ./rules/stream.txt
-    interval: 86400
-  stream-us:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream_us.txt
-    path: ./rules/stream-us.txt
-    interval: 86400
-  stream-eu:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream_eu.txt
-    path: ./rules/stream-eu.txt
-    interval: 86400
-  stream-jp:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream_jp.txt
-    path: ./rules/stream-jp.txt
-    interval: 86400
-  stream-kr:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream_kr.txt
-    path: ./rules/stream-kr.txt
-    interval: 86400
-  stream-hk:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream_hk.txt
-    path: ./rules/stream-hk.txt
-    interval: 86400
-  stream-tw:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream_tw.txt
-    path: ./rules/stream-tw.txt
-    interval: 86400
-  stream-biliintl:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/stream_biliintl.txt
-    path: ./rules/stream-biliintl.txt
-    interval: 86400
-  telegram:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/telegram.txt
-    path: ./rules/telegram.txt
-    interval: 86400
-  apple-cdn:
-    behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/apple_cdn.txt
-    path: ./rules/apple-cdn.txt
-    interval: 86400
-  apple-cn:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/apple_cn.txt
-    path: ./rules/apple-cn.txt
-    interval: 86400
-  apple-services:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/apple_services.txt
-    path: ./rules/apple-services.txt
-    interval: 86400
-  microsoft-cdn:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/microsoft_cdn.txt
-    path: ./rules/microsoft-cdn.txt
-    interval: 86400
-  microsoft:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/microsoft.txt
-    path: ./rules/microsoft.txt
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/lark.mrs
+    path: ./rules/lark.mrs
     interval: 86400
   google:
     behavior: domain
-    format: yaml
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.yaml
-    path: ./rules/google.yaml
-    interval: 86400
-  download-domain:
-    behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/download.txt
-    path: ./rules/download-domain.txt
-    interval: 86400
-  download:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/download.txt
-    path: ./rules/download.txt
-    interval: 86400
-  global:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/global.txt
-    path: ./rules/global.txt
-    interval: 86400
-  direct:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/direct.txt
-    path: ./rules/direct.txt
-    interval: 86400
-  domestic:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/domestic.txt
-    path: ./rules/domestic.txt
-    interval: 86400
-  cdn-domain:
-    behavior: domain
-    format: text
-    url: https://ruleset.skk.moe/Clash/domainset/cdn.txt
-    path: ./rules/cdn-domain.txt
-    interval: 86400
-  cdn:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/non_ip/cdn.txt
-    path: ./rules/cdn.txt
-    interval: 86400
-  lan-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/lan.txt
-    path: ./rules/lan-ip.txt
-    interval: 86400
-  reject-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/reject.txt
-    path: ./rules/reject-ip.txt
-    interval: 86400
-  ai-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/ai.txt
-    path: ./rules/ai-ip.txt
-    interval: 86400
-  stream-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/stream.txt
-    path: ./rules/stream-ip.txt
-    interval: 86400
-  telegram-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/telegram.txt
-    path: ./rules/telegram-ip.txt
-    interval: 86400
-  telegram-asn:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/telegram_asn.txt
-    path: ./rules/telegram-asn.txt
-    interval: 86400
-  download-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/download.txt
-    path: ./rules/download-ip.txt
-    interval: 86400
-  neteasemusic-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/neteasemusic.txt
-    path: ./rules/neteasemusic-ip.txt
-    interval: 86400
-  cdn-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/cdn.txt
-    path: ./rules/cdn-ip.txt
-    interval: 86400
-  apple-services-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/apple_services.txt
-    path: ./rules/apple-services-ip.txt
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs
+    path: ./rules/google.mrs
     interval: 86400
   google-ip:
     behavior: ipcidr
-    format: yaml
-    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/google.yaml
-    path: ./rules/google-ip.yaml
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/google.mrs
+    path: ./rules/google-ip.mrs
     interval: 86400
-  domestic-ip:
-    behavior: classical
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/domestic.txt
-    path: ./rules/domestic-ip.txt
+  ai-cn:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-cn.mrs
+    path: ./rules/ai-cn.mrs
+    interval: 86400
+  ai-global:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs
+    path: ./rules/ai-global.mrs
+    interval: 86400
+  apple-intelligence:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-intelligence.mrs
+    path: ./rules/apple-intelligence.mrs
+    interval: 86400
+  speedtest:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/speedtest.mrs
+    path: ./rules/speedtest.mrs
+    interval: 86400
+  apple-cn:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple-cn.mrs
+    path: ./rules/apple-cn.mrs
+    interval: 86400
+  apple:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs
+    path: ./rules/apple.mrs
+    interval: 86400
+  microsoft-cn:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft@cn.mrs
+    path: ./rules/microsoft-cn.mrs
+    interval: 86400
+  microsoft:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/microsoft.mrs
+    path: ./rules/microsoft.mrs
+    interval: 86400
+  telegram:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs
+    path: ./rules/telegram.mrs
+    interval: 86400
+  telegram-ip:
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs
+    path: ./rules/telegram-ip.mrs
+    interval: 86400
+  abema:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/abema.mrs
+    path: ./rules/abema.mrs
+    interval: 86400
+  niconico:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/niconico.mrs
+    path: ./rules/niconico.mrs
+    interval: 86400
+  dmm:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/dmm.mrs
+    path: ./rules/dmm.mrs
+    interval: 86400
+  hulu:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/hulu.mrs
+    path: ./rules/hulu.mrs
+    interval: 86400
+  hbo:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/hbo.mrs
+    path: ./rules/hbo.mrs
+    interval: 86400
+  primevideo:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/primevideo.mrs
+    path: ./rules/primevideo.mrs
+    interval: 86400
+  bbc:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bbc.mrs
+    path: ./rules/bbc.mrs
+    interval: 86400
+  bahamut:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/bahamut.mrs
+    path: ./rules/bahamut.mrs
+    interval: 86400
+  biliintl:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/biliintl.mrs
+    path: ./rules/biliintl.mrs
+    interval: 86400
+  netflix:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/netflix.mrs
+    path: ./rules/netflix.mrs
+    interval: 86400
+  netflix-ip:
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/netflix.mrs
+    path: ./rules/netflix-ip.mrs
+    interval: 86400
+  disney:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/disney.mrs
+    path: ./rules/disney.mrs
+    interval: 86400
+  spotify:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/spotify.mrs
+    path: ./rules/spotify.mrs
+    interval: 86400
+  tiktok:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/tiktok.mrs
+    path: ./rules/tiktok.mrs
+    interval: 86400
+  china-domain:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs
+    path: ./rules/china-domain.mrs
     interval: 86400
   china-ip:
     behavior: ipcidr
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/china_ip.txt
-    path: ./rules/china-ip.txt
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs
+    path: ./rules/china-ip.mrs
     interval: 86400
-  china-ipv6:
-    behavior: ipcidr
-    format: text
-    url: https://ruleset.skk.moe/Clash/ip/china_ip_ipv6.txt
-    path: ./rules/china-ipv6.txt
+  global:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs
+    path: ./rules/global.mrs
     interval: 86400
 
 rules:
   # 提前拦截进入分流引擎的 IPv4 / IPv6 TCP、UDP 明文 DNS。
   - DST-PORT,53,REJECT,pre-matching
-  # 全部域名规则先于 IP 规则；命中代理的 TCP 请求交给对应节点解析。
+  # 公司内网与局域网域名优先直连。
   - RULE-SET,corporate-domains,DIRECT
-  - RULE-SET,lan,DIRECT
-  # 提前拦截的条件内排除公司域名；高频重试集合优先使用 REJECT-DROP。
-  - AND,((RULE-SET,reject-drop),(NOT,((RULE-SET,corporate-domains)))),REJECT-DROP,pre-matching
-  - AND,((RULE-SET,reject-domain),(NOT,((RULE-SET,corporate-domains)))),REJECT,pre-matching
-  - AND,((RULE-SET,reject-extra),(NOT,((RULE-SET,corporate-domains)))),REJECT,pre-matching
-  - AND,((RULE-SET,reject-phishing),(NOT,((RULE-SET,corporate-domains)))),REJECT,pre-matching
-  - AND,((RULE-SET,reject),(NOT,((RULE-SET,corporate-domains)))),REJECT,pre-matching
-  - AND,((RULE-SET,reject-no-drop),(NOT,((RULE-SET,corporate-domains)))),REJECT,pre-matching
+  - RULE-SET,private,DIRECT
+  # 广告拦截（排除公司域名）。
+  - AND,((RULE-SET,ads),(NOT,((RULE-SET,corporate-domains)))),REJECT,pre-matching
   - AND,((RULE-SET,awavenue),(NOT,((RULE-SET,corporate-domains)))),REJECT,pre-matching
-  # 此集合含 PROCESS-NAME，使用普通匹配。
-  - RULE-SET,sogouinput,REJECT
+  # 专用服务与高频直连例外。
   - RULE-SET,onepassword,DIRECT
+  - DOMAIN-SUFFIX,feishu.cn,DIRECT
   - RULE-SET,lark,Lark
+  # 所有 Google 服务（Gemini / Antigravity / YouTube / Google Cloud / Gmail / Play 等）优先统一归口到 Google 单节点。
   - RULE-SET,google,Google
-  - RULE-SET,ai,AI
+  - DOMAIN-SUFFIX,pkg.dev,Google
+  # 国内 AI 优先直连，海外 AI 统一走 AI 分组。
+  - RULE-SET,ai-cn,DIRECT
+  - RULE-SET,ai-global,AI
   - RULE-SET,apple-intelligence,AI
   - RULE-SET,speedtest,测速
-  - RULE-SET,apple-cdn,DIRECT
   - RULE-SET,apple-cn,DIRECT
-  - RULE-SET,apple-services,Apple
-  - RULE-SET,microsoft-cdn,DIRECT
+  - RULE-SET,apple,Apple
+  - RULE-SET,microsoft-cn,DIRECT
   - RULE-SET,microsoft,Microsoft
-  # 日本集合先于美国集合，两者均包含 Hulu Japan。
-  - RULE-SET,stream-jp,流媒体-日本
-  - RULE-SET,stream-us,流媒体-美国
-  - RULE-SET,stream-eu,流媒体-欧洲
-  - RULE-SET,stream-kr,流媒体-韩国
-  # Bilibili 国际版也被香港集合收录，专用策略优先。
-  - RULE-SET,stream-biliintl,流媒体-台湾
-  - RULE-SET,stream-hk,流媒体-香港
-  - RULE-SET,stream-tw,流媒体-台湾
-  - RULE-SET,stream,默认代理
+  # 地区流媒体专用分流。
+  - RULE-SET,abema,流媒体-日本
+  - RULE-SET,niconico,流媒体-日本
+  - RULE-SET,dmm,流媒体-日本
+  - RULE-SET,hulu,流媒体-美国
+  - RULE-SET,hbo,流媒体-美国
+  - RULE-SET,primevideo,流媒体-美国
+  - RULE-SET,bbc,流媒体-欧洲
+  - RULE-SET,bahamut,流媒体-台湾
+  - RULE-SET,biliintl,流媒体-台湾
+  - RULE-SET,netflix,默认代理
+  - RULE-SET,disney,默认代理
+  - RULE-SET,spotify,默认代理
+  - RULE-SET,tiktok,默认代理
   - RULE-SET,telegram,默认代理
-  - RULE-SET,download-domain,下载
-  - RULE-SET,download,下载
-  - RULE-SET,direct,DIRECT
-  - RULE-SET,domestic,DIRECT
-  # 服务专用、下载和国内域名优先于通用 CDN。
-  - RULE-SET,cdn-domain,默认代理
-  - RULE-SET,cdn,默认代理
+  # 全量国内域名（10.8 万+，已含 +.cn）优先直连，随后海外域名走默认代理。
+  - RULE-SET,china-domain,DIRECT
   - RULE-SET,global,默认代理
-  # 未命中域名规则时，通过国内 DoH 查询真实地址，供后续 IP 规则判断。
-  - RULE-SET,lan-ip,DIRECT
-  # 私有地址优先直连；拦截恶意 IP 时复用已有解析结果。
-  - RULE-SET,reject-ip,REJECT-DROP,no-resolve
+  # IP / ASN 规则段（private-ip 已含 198.18.0.0/15 与局域网段）。
+  - RULE-SET,private-ip,DIRECT,no-resolve
   - RULE-SET,google-ip,Google,no-resolve
-  - RULE-SET,ai-ip,AI,no-resolve
-  - RULE-SET,apple-services-ip,Apple,no-resolve
-  - RULE-SET,stream-ip,默认代理,no-resolve
+  - IP-ASN,15169,Google,no-resolve
   - RULE-SET,telegram-ip,默认代理,no-resolve
-  - RULE-SET,telegram-asn,默认代理,no-resolve
-  - RULE-SET,download-ip,下载,no-resolve
-  - RULE-SET,neteasemusic-ip,DIRECT,no-resolve
-  - RULE-SET,cdn-ip,默认代理,no-resolve
-  - RULE-SET,domestic-ip,DIRECT,no-resolve
+  - RULE-SET,netflix-ip,默认代理,no-resolve
+  # 微信/腾讯系与钉钉/淘宝/阿里系非大陆直连 IP/IPv6 兜底（iOS/macOS/Windows 全平台通用）。
+  - IP-ASN,132203,DIRECT,no-resolve
+  - IP-ASN,45102,DIRECT,no-resolve
   - RULE-SET,china-ip,DIRECT
-  - RULE-SET,china-ipv6,DIRECT
   - MATCH,默认代理
