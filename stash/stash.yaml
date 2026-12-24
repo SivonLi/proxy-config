@@ -272,6 +272,12 @@ rule-providers:
     url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs
     path: ./rules/apple.mrs
     interval: 86400
+  github:
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs
+    path: ./rules/github.mrs
+    interval: 86400
   microsoft-cn:
     behavior: domain
     format: mrs
@@ -422,6 +428,8 @@ rules:
   - RULE-SET,speedtest,测速
   - RULE-SET,apple-cn,DIRECT
   - RULE-SET,apple,Apple
+  # GitHub 归属微软，需在 microsoft 直连规则之前单独走代理。
+  - RULE-SET,github,默认代理
   - RULE-SET,microsoft-cn,DIRECT
   - RULE-SET,microsoft,Microsoft
   # 地区流媒体专用分流。
