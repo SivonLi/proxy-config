@@ -1,0 +1,452 @@
+name: 'V2EX 自动签到'
+desc: '每天定时领取 V2EX 每日登录奖励，支持覆写参数填写 Cookie 或开启 MitM 自动捕获。'
+category: '日常签到'
+version: '1.0.0'
+
+arguments-version: 1
+arguments:
+  cookie:
+    type: input
+    title: 'V2EX Cookie'
+    description: '填入完整 Cookie 或 A2 值（如 A2=...）；留空则使用 MitM 捕获的 Cookie。'
+    default: ''
+  cron:
+    type: input
+    title: '签到时间（Cron）'
+    description: 'V2EX 每日奖励按 UTC 00:00（北京时间 08:00）刷新，默认每天 09:05 执行。'
+    default: '5 9 * * *'
+    required: true
+    min-length: 9
+    max-length: 64
+  notify:
+    type: select
+    title: '通知策略'
+    description: '控制何时发送系统通知。'
+    default: 'all'
+    options:
+      - value: 'all'
+        label: '每次通知'
+      - value: 'checkin'
+        label: '仅签到成功或异常'
+      - value: 'error'
+        label: '仅异常时通知'
+      - value: 'none'
+        label: '关闭通知'
+  capture_cookie:
+    type: switch
+    title: '自动捕获 Cookie（需 MitM）'
+    description: '开启后，浏览器访问 https://www.v2ex.com/mission/daily 时自动保存登录 Cookie。'
+    default: true
+
+http:
+  mitm:
+    - www.v2ex.com
+  script:
+    - match: ^https://www\.v2ex\.com/mission/daily(?:\?.*)?$
+      name: v2ex-checkin-cookie
+      type: request
+      timeout: 5
+      argument: '{"enabled":${args.capture_cookie|json},"manualCookie":${args.cookie|json}}'
+
+cron:
+  script:
+    - name: v2ex-checkin
+      cron: '${args.cron}'
+      timeout: 30
+      argument: '{"cookie":${args.cookie|json},"notify":${args.notify|json}}'
+
+script-providers:
+  v2ex-checkin-cookie:
+    payload: |
+      const TITLE = 'V2EX 自动签到';
+      const STORE_KEY = 'v2ex.checkin.cookie';
+
+      function parseArgument() {
+        if (typeof $argument !== 'string' || !$argument.trim()) return {};
+        try {
+          const parsed = JSON.parse($argument);
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (err) {
+          console.log('[V2EX Cookie] 解析参数失败：' + err);
+          return {};
+        }
+      }
+
+      function getHeader(headers, name) {
+        if (!headers || typeof headers !== 'object') return '';
+        const target = name.toLowerCase();
+        for (const key of Object.keys(headers)) {
+          if (key.toLowerCase() === target) {
+            const val = headers[key];
+            return Array.isArray(val) ? val.join('; ') : String(val || '');
+          }
+        }
+        return '';
+      }
+
+      function extractA2(cookie) {
+        const match = String(cookie || '').match(/(?:^|;\s*)A2=([^;\s]+)/);
+        return match ? match[1] : '';
+      }
+
+      (() => {
+        try {
+          const options = parseArgument();
+          if (options.enabled === false) return;
+
+          const headers = typeof $request === 'object' && $request ? $request.headers : null;
+          const cookie = getHeader(headers, 'cookie').trim();
+          const newA2 = extractA2(cookie);
+          if (!newA2) return;
+
+          const oldCookie = $persistentStore.read(STORE_KEY) || '';
+          const oldA2 = extractA2(oldCookie);
+
+          if (cookie !== oldCookie) {
+            const ok = $persistentStore.write(cookie, STORE_KEY);
+            if (!ok) {
+              console.log('[V2EX Cookie] 写入持久化存储失败');
+              return;
+            }
+          }
+
+          if (newA2 !== oldA2) {
+            const hasManual = typeof options.manualCookie === 'string' && options.manualCookie.trim().length > 0;
+            const subtitle = oldA2 ? 'Cookie 已更新' : 'Cookie 已保存';
+            const body = hasManual
+              ? '已自动捕获新 Cookie；当前覆写参数已填写 Cookie，将优先使用参数值。'
+              : '后续将按计划自动执行每日签到。';
+            console.log('[V2EX Cookie] ' + subtitle);
+            $notification.post(TITLE, subtitle, body);
+          }
+        } catch (err) {
+          console.log('[V2EX Cookie] 处理异常：' + (err && err.message ? err.message : err));
+        } finally {
+          $done({});
+        }
+      })();
+
+  v2ex-checkin:
+    payload: |
+      const TITLE = 'V2EX 自动签到';
+      const STORE_KEY = 'v2ex.checkin.cookie';
+      const BASE_URL = 'https://www.v2ex.com';
+      const DAILY_URL = BASE_URL + '/mission/daily';
+      const BALANCE_URL = BASE_URL + '/balance';
+      const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+
+      function parseArgument() {
+        if (typeof $argument !== 'string' || !$argument.trim()) return {};
+        try {
+          const parsed = JSON.parse($argument);
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (err) {
+          console.log('[V2EX 签到] 解析参数失败：' + err);
+          return {};
+        }
+      }
+
+      function normalizeCookie(raw) {
+        let cookie = String(raw || '').replace(/[\r\n]+/g, ' ').trim();
+        cookie = cookie.replace(/^cookie\s*:\s*/i, '').trim();
+        if (!cookie) return '';
+        if (!/(?:^|;\s*)A2\s*=/i.test(cookie) && (/^2\|/.test(cookie) || !cookie.includes('='))) {
+          cookie = 'A2=' + cookie;
+        }
+        return cookie;
+      }
+
+      function getHeader(headers, name) {
+        if (!headers || typeof headers !== 'object') return '';
+        const target = name.toLowerCase();
+        for (const key of Object.keys(headers)) {
+          if (key.toLowerCase() === target) return headers[key];
+        }
+        return '';
+      }
+
+      function mergeCookies(cookieStr, setCookieHeader) {
+        if (!setCookieHeader) return cookieStr;
+        const jar = new Map();
+        for (const part of String(cookieStr || '').split(';')) {
+          const idx = part.indexOf('=');
+          if (idx > 0) {
+            const k = part.slice(0, idx).trim();
+            const v = part.slice(idx + 1).trim();
+            if (k) jar.set(k, v);
+          }
+        }
+        const items = Array.isArray(setCookieHeader)
+          ? setCookieHeader
+          : String(setCookieHeader).split(/,(?=\s*[!#$%&'*+\-.^_`|~0-9A-Za-z]+=)/);
+        for (const item of items) {
+          const first = String(item || '').split(';')[0];
+          const idx = first.indexOf('=');
+          if (idx > 0) {
+            const k = first.slice(0, idx).trim();
+            const v = first.slice(idx + 1).trim();
+            if (k) {
+              if (!v || v.toLowerCase() === 'deleted') {
+                jar.delete(k);
+              } else {
+                jar.set(k, v);
+              }
+            }
+          }
+        }
+        return Array.from(jar.entries()).map(([k, v]) => k + '=' + v).join('; ');
+      }
+
+      function httpGet(url, cookie, referer, timeout) {
+        return new Promise((resolve, reject) => {
+          $httpClient.get({
+            url,
+            headers: {
+              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+              'User-Agent': USER_AGENT,
+              Referer: referer || BASE_URL + '/',
+              Cookie: cookie
+            },
+            timeout: timeout || 12,
+            'auto-cookie': false,
+            'auto-redirect': false
+          }, (error, response, body) => {
+            if (error) {
+              reject(new Error(String(error)));
+              return;
+            }
+            const status = Number(response && response.status);
+            const headers = (response && response.headers) || {};
+            resolve({
+              status,
+              headers,
+              body: typeof body === 'string' ? body : String(body || ''),
+              cookie: mergeCookies(cookie, getHeader(headers, 'set-cookie'))
+            });
+          });
+        });
+      }
+
+      function resolveLocation(location) {
+        const raw = Array.isArray(location) ? location[0] : String(location || '');
+        if (!raw) return '';
+        if (/^https?:\/\//i.test(raw)) return raw;
+        return BASE_URL + (raw.startsWith('/') ? raw : '/' + raw);
+      }
+
+      function isRedirect(status) {
+        return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
+      }
+
+      function isCloudflareChallenge(status, body) {
+        if (status !== 403 && status !== 503) return false;
+        return /Just a moment|cf-browser-verification|challenge-platform|Attention Required|cloudflare/i.test(body);
+      }
+
+      function isLoginPage(body) {
+        return /action=["']\/signin["']/i.test(body) && !/\/signout/i.test(body);
+      }
+
+      function parseStreak(html) {
+        const match = html.match(/已连续登录\s*(\d+)\s*天/);
+        return match ? match[1] : '';
+      }
+
+      function parseBalance(html) {
+        const areaMatch = html.match(/class="balance_area"[^>]*>([\s\S]*?)<\/a>/);
+        if (!areaMatch) return '';
+        const area = areaMatch[1];
+        const parts = [];
+        const gold = area.match(/(\d+)\s*<img[^>]*gold/i);
+        const silver = area.match(/(\d+)\s*<img[^>]*silver/i);
+        const bronze = area.match(/(\d+)\s*<img[^>]*bronze/i);
+        if (gold) parts.push(gold[1] + ' 金');
+        if (silver) parts.push(silver[1] + ' 银');
+        if (bronze) parts.push(bronze[1] + ' 铜');
+        return parts.join(' ');
+      }
+
+      function parseTodayReward(html) {
+        const utcDate = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const cstDate = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
+        const exact = html.match(new RegExp('(?:' + utcDate + '|' + cstDate + ')\\s*的每日登录奖励\\s*(\\d+)\\s*铜币'));
+        if (exact) return exact[1];
+        return '';
+      }
+
+      function parseTitle(html) {
+        const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        return match ? match[1].replace(/\s+/g, ' ').trim() : '';
+      }
+
+      function shouldNotify(mode, kind) {
+        if (mode === 'none') return false;
+        if (mode === 'error') return kind === 'error';
+        if (mode === 'checkin') return kind === 'checkin' || kind === 'error';
+        return true;
+      }
+
+      function notify(mode, kind, subtitle, body) {
+        console.log('[V2EX 签到] ' + subtitle + '：' + body.replace(/\n/g, ' | '));
+        if (shouldNotify(mode, kind)) {
+          $notification.post(TITLE, subtitle, body);
+        }
+      }
+
+      async function fetchDailyPage(cookie, referer) {
+        let currentUrl = DAILY_URL;
+        let currentCookie = cookie;
+        for (let hop = 0; hop < 3; hop++) {
+          const res = await httpGet(currentUrl, currentCookie, referer, 12);
+          currentCookie = res.cookie;
+          if (isRedirect(res.status)) {
+            const nextUrl = resolveLocation(getHeader(res.headers, 'location'));
+            if (!nextUrl) {
+              throw new Error('HTTP ' + res.status + ' 缺少重定向目标');
+            }
+            if (/\/signin\b/i.test(nextUrl)) {
+              return { status: 'expired', cookie: currentCookie };
+            }
+            currentUrl = nextUrl;
+            continue;
+          }
+          if (isCloudflareChallenge(res.status, res.body)) {
+            return { status: 'cloudflare', httpStatus: res.status, cookie: currentCookie };
+          }
+          if (res.status !== 200) {
+            throw new Error('HTTP 状态异常：' + res.status);
+          }
+          if (isLoginPage(res.body)) {
+            return { status: 'expired', cookie: currentCookie };
+          }
+          return { status: 'ok', body: res.body, cookie: currentCookie };
+        }
+        throw new Error('重定向次数过多');
+      }
+
+      async function fetchBalanceDetails(cookie) {
+        try {
+          const res = await httpGet(BALANCE_URL, cookie, DAILY_URL, 6);
+          if (res.status !== 200) return { reward: '', balance: '' };
+          return {
+            reward: parseTodayReward(res.body),
+            balance: parseBalance(res.body)
+          };
+        } catch (err) {
+          console.log('[V2EX 签到] 读取余额明细失败（已忽略）：' + err.message);
+          return { reward: '', balance: '' };
+        }
+      }
+
+      (async () => {
+        const options = parseArgument();
+        const notifyMode = ['all', 'checkin', 'error', 'none'].includes(options.notify) ? options.notify : 'all';
+
+        try {
+          const manualCookie = normalizeCookie(options.cookie);
+          const storedCookie = normalizeCookie($persistentStore.read(STORE_KEY));
+          const cookie = manualCookie || storedCookie;
+          const source = manualCookie ? '覆写参数' : (storedCookie ? '自动捕获' : '');
+
+          if (!cookie) {
+            notify(notifyMode, 'error', '未配置 Cookie', '请在覆写参数中填入 Cookie，或开启 MitM 后访问 https://www.v2ex.com/mission/daily 自动捕获。');
+            return;
+          }
+
+          console.log('[V2EX 签到] 开始执行（Cookie 来源：' + source + '）');
+          const first = await fetchDailyPage(cookie, BASE_URL + '/');
+
+          if (first.status === 'expired') {
+            notify(notifyMode, 'error', 'Cookie 已失效', '请重新登录 V2EX 并更新 Cookie。');
+            return;
+          }
+          if (first.status === 'cloudflare') {
+            notify(notifyMode, 'error', '触发安全校验', '请求返回 HTTP ' + first.httpStatus + '（Cloudflare 校验），建议更换代理节点后重试。');
+            return;
+          }
+
+          const redeemMatch = first.body.match(/\/mission\/daily\/redeem\?once=([0-9a-zA-Z_-]+)/);
+          if (!redeemMatch) {
+            if (/每日登录奖励已领取|查看我的账户余额/.test(first.body)) {
+              const streak = parseStreak(first.body);
+              const balance = parseBalance(first.body);
+              const lines = [];
+              lines.push(streak ? '今日已领取每日登录奖励，已连续登录 ' + streak + ' 天' : '今日已领取每日登录奖励');
+              if (balance) lines.push('当前余额：' + balance);
+              notify(notifyMode, 'already', '今日已签到', lines.join('\n'));
+              return;
+            }
+            const pageTitle = parseTitle(first.body);
+            throw new Error('未能识别签到页面状态' + (pageTitle ? '（' + pageTitle + '）' : ''));
+          }
+
+          const redeemUrl = BASE_URL + redeemMatch[0];
+          const redeemRes = await httpGet(redeemUrl, first.cookie, DAILY_URL, 12);
+
+          if (isCloudflareChallenge(redeemRes.status, redeemRes.body)) {
+            notify(notifyMode, 'error', '触发安全校验', '领取请求返回 HTTP ' + redeemRes.status + '（Cloudflare 校验），建议更换代理节点后重试。');
+            return;
+          }
+
+          let verifyHtml = '';
+          let verifyCookie = redeemRes.cookie;
+
+          if (isRedirect(redeemRes.status)) {
+            const nextUrl = resolveLocation(getHeader(redeemRes.headers, 'location'));
+            if (/\/signin\b/i.test(nextUrl)) {
+              notify(notifyMode, 'error', 'Cookie 已失效', '领取时跳转登录页，请重新更新 Cookie。');
+              return;
+            }
+            const verified = await fetchDailyPage(verifyCookie, DAILY_URL);
+            if (verified.status === 'expired') {
+              notify(notifyMode, 'error', 'Cookie 已失效', '校验结果时跳转登录页，请重新更新 Cookie。');
+              return;
+            }
+            if (verified.status === 'cloudflare') {
+              notify(notifyMode, 'error', '触发安全校验', '校验结果返回 HTTP ' + verified.httpStatus + '（Cloudflare 校验）。');
+              return;
+            }
+            verifyHtml = verified.body;
+            verifyCookie = verified.cookie;
+          } else if (redeemRes.status === 200) {
+            if (/已成功领取每日登录奖励|每日登录奖励已领取/.test(redeemRes.body)) {
+              verifyHtml = redeemRes.body;
+            } else {
+              const verified = await fetchDailyPage(verifyCookie, DAILY_URL);
+              if (verified.status !== 'ok') {
+                throw new Error('领取后校验状态异常：' + verified.status);
+              }
+              verifyHtml = verified.body;
+              verifyCookie = verified.cookie;
+            }
+          } else {
+            throw new Error('领取请求 HTTP 状态异常：' + redeemRes.status);
+          }
+
+          if (/已成功领取每日登录奖励|每日登录奖励已领取|查看我的账户余额/.test(verifyHtml)) {
+            const streak = parseStreak(verifyHtml);
+            const sidebarBalance = parseBalance(verifyHtml);
+            const details = await fetchBalanceDetails(verifyCookie);
+            const balance = details.balance || sidebarBalance;
+            const summary = [];
+            if (details.reward) summary.push('获得 ' + details.reward + ' 铜币');
+            if (streak) summary.push('已连续登录 ' + streak + ' 天');
+            const lines = [summary.length ? summary.join('，') : '已成功领取每日登录奖励'];
+            if (balance) lines.push('当前余额：' + balance);
+            notify(notifyMode, 'checkin', '签到成功', lines.join('\n'));
+            return;
+          }
+
+          if (/\/mission\/daily\/redeem\?once=/.test(verifyHtml)) {
+            throw new Error('领取请求未生效，页面仍显示未领取');
+          }
+
+          const pageTitle = parseTitle(verifyHtml);
+          throw new Error('无法确认签到结果' + (pageTitle ? '（' + pageTitle + '）' : ''));
+        } catch (err) {
+          notify(notifyMode, 'error', '签到失败', err && err.message ? err.message : String(err));
+        } finally {
+          $done({});
+        }
+      })();
