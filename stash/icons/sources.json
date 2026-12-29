@@ -15,6 +15,11 @@
     "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/39/f6/e6/39f6e646-f579-6dbc-af12-88f3a95c7900/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-85-220.png/512x512bb.png"
   },
   {
+    "id": "telegram",
+    "name": "Telegram",
+    "url": "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Telegram.png"
+  },
+  {
     "id": "apple",
     "name": "Apple",
     "url": "https://avatars.githubusercontent.com/u/10639145?s=512&v=4"
